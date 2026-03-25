@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #090909;
+      --surface:   #111111;
+      --border:    rgba(255,255,255,0.07);
+      --text:      #d4d4d4;
+      --muted:     #444;
+      --green:     #4ade80;
+      --yellow:    #facc15;
+      --red:       #f87171;
+      --font:      'IBM Plex Mono', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      padding: 40px 24px;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    header h1 span {
+      display: block;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.04em;
+      margin-top: 4px;
+    }
+
+    #status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .dot.offline {
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+      animation: none;
+    }
+
+    .dot.online { animation: pulse 2.2s ease-in-out infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.5; transform: scale(0.75); }
+    }
+
+    /* ── Grid ───────────────────────────────────── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    /* ── Card ───────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.4s;
+    }
+
+    .card-label {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .card-value {
+      font-size: 36px;
+      font-weight: 600;
+      line-height: 1;
+      transition: color 0.4s;
+    }
+
+    .card-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: -6px;
+    }
+
+    /* ── Progress bar ───────────────────────────── */
+    .bar-track {
+      height: 4px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1), background 0.4s;
+    }
+
+    /* ── Footer ─────────────────────────────────── */
+    footer {
+      margin-top: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    #last-update { transition: opacity 0.3s; }
+    #last-update.flash { opacity: 0.3; }
+
+    /* ── Error state ────────────────────────────── */
+    .error-msg {
+      display: none;
+      margin-top: 20px;
+      padding: 14px 18px;
+      background: rgba(248,113,113,0.08);
+      border: 1px solid rgba(248,113,113,0.2);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--red);
+      letter-spacing: 0.05em;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>System Monitor<span>Dieser PC</span></h1>
+    <div id="status-badge">
+      <div class="dot online" id="status-dot"></div>
+      <span id="status-text" style="color: var(--green);">ONLINE</span>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <div class="card" id="card-cpu">
+      <span class="card-label">CPU-Auslastung</span>
+      <span class="card-value" id="cpu-val">—</span>
+      <span class="card-sub" id="cpu-sub"></span>
+      <div class="bar-track"><div class="bar-fill" id="cpu-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="card" id="card-ram">
+      <span class="card-label">RAM-Auslastung</span>
+      <span class="card-value" id="ram-val">—</span>
+      <span class="card-sub" id="ram-sub"></span>
+      <div class="bar-track"><div class="bar-fill" id="ram-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="card" id="card-disk">
+      <span class="card-label">Festplatte</span>
+      <span class="card-value" id="disk-val">—</span>
+      <span class="card-sub" id="disk-sub"></span>
+      <div class="bar-track"><div class="bar-fill" id="disk-bar" style="width:0%"></div></div>
+    </div>
+
+  </div>
+
+  <div class="error-msg" id="error-msg">
+    Verbindung zum Backend unterbrochen — nächster Versuch in 5s
+  </div>
+
+  <footer>
+    <span>Auto-Refresh alle 5s</span>
+    <span id="last-update">—</span>
+  </footer>
+
+  <script>
+    function color(pct, warn = 70, crit = 90) {
+      if (pct >= crit) return 'var(--red)';
+      if (pct >= warn) return 'var(--yellow)';
+      return 'var(--green)';
+    }
+
+    function setCard(id, pct, valText, subText, warn, crit) {
+      document.getElementById(id + '-val').textContent  = valText;
+      document.getElementById(id + '-val').style.color  = color(pct, warn, crit);
+      document.getElementById(id + '-sub').textContent  = subText;
+      document.getElementById(id + '-bar').style.width  = pct + '%';
+      document.getElementById(id + '-bar').style.background = color(pct, warn, crit);
+    }
+
+    function setOnline(online) {
+      const dot  = document.getElementById('status-dot');
+      const text = document.getElementById('status-text');
+      if (online) {
+        dot.className  = 'dot online';
+        dot.style.background   = 'var(--green)';
+        dot.style.boxShadow    = '0 0 8px var(--green)';
+        text.textContent       = 'ONLINE';
+        text.style.color       = 'var(--green)';
+      } else {
+        dot.className  = 'dot offline';
+        dot.style.background   = 'var(--red)';
+        dot.style.boxShadow    = '0 0 8px var(--red)';
+        text.textContent       = 'OFFLINE';
+        text.style.color       = 'var(--red)';
+      }
+    }
+
+    async function refresh() {
+      const errEl = document.getElementById('error-msg');
+      try {
+        const res  = await fetch('/api/metrics');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const d    = await res.json();
+
+        setOnline(d.online);
+        setCard('cpu',  d.cpu,  d.cpu  + '%', '',                                      70, 90);
+        setCard('ram',  d.ram,  d.ram  + '%', d.ram_used_gb  + ' / ' + d.ram_total_gb  + ' GB', 75, 92);
+        setCard('disk', d.disk, d.disk + '%', d.disk_used_gb + ' / ' + d.disk_total_gb + ' GB', 75, 90);
+
+        // Flash the timestamp
+        const upEl = document.getElementById('last-update');
+        upEl.classList.add('flash');
+        setTimeout(() => {
+          upEl.textContent = 'Letztes Update: ' + d.last_update;
+          upEl.classList.remove('flash');
+        }, 150);
+
+        errEl.style.display = 'none';
+
+      } catch (e) {
+        setOnline(false);
+        errEl.style.display = 'block';
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+
+</body>
+</html>
